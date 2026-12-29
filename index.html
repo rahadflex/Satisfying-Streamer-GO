@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src data:">
+<title>Satisfying Streamer</title>
+<style>
+  body{margin:0;padding:18px 22px 40px;background:#10121c;color:#eee;font:14px system-ui,sans-serif}
+  h1{font-size:20px;margin:0 0 6px}
+  h2{font-size:15px;margin:24px 0 6px;color:#9db4ff}
+  label{display:block;margin:10px 0 4px;color:#aab}
+  input[type=password],input[type=text],input[type=number],select,textarea{width:100%;padding:8px;border-radius:6px;border:1px solid #334;background:#1a1d2c;color:#fff;box-sizing:border-box;font:inherit}
+  select[size]{padding:4px}
+  textarea{resize:vertical}
+  .row{display:flex;gap:10px;align-items:flex-end}.row>div{flex:1}
+  .btns{display:flex;gap:10px;margin:16px 0 10px}
+  button{padding:9px 12px;border:0;border-radius:8px;font-size:13px;cursor:pointer;color:#fff;background:#333}
+  .btns button{flex:1;font-size:14px;padding:11px}
+  #live{background:#e0245e}#test{background:#3b5bdb}#stop{background:#555}
+  .go{background:#2b8a3e}
+  button:disabled{opacity:.4;cursor:default}
+  #status{padding:8px 12px;border-radius:6px;background:#1a1d2c;display:flex;justify-content:space-between}
+  #prevbox{margin-top:8px;display:flex;gap:12px;align-items:center}
+  #prev{width:240px;height:135px;background:#000;border-radius:6px;object-fit:contain}
+  #now,#viewers{color:#aab;font-size:12px;margin-bottom:4px}
+  #log,#chat{width:100%;background:#0a0b12;color:#9fe;border:1px solid #334;border-radius:6px;padding:8px;box-sizing:border-box;font:12px Consolas,monospace;resize:none}
+  #log{height:150px}#chat{height:130px;color:#ddd}
+  .chk{display:flex;gap:8px;align-items:center;margin-top:12px;color:#ccd}
+  .small{color:#889;font-size:12px;margin-top:4px}
+  .tabs{display:flex;gap:6px;margin:10px 0 0}
+  .tab{background:#222;flex:1}.tab.on{background:#3b5bdb}
+  details{background:#161927;border:1px solid #2a2f45;border-radius:8px;padding:8px 12px;margin:8px 0}
+  summary{cursor:pointer;color:#9db4ff}
+  ol{margin:8px 0 4px 18px;padding:0;color:#ccd;line-height:1.5}
+  .copy{margin-top:4px;padding:6px 10px;font-size:12px}
+  .hide{display:none}
+  .rule{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;padding:8px;background:#161927;border-radius:8px}
+  .rule button{grid-column:1/3;background:#442}
+  .row.wrap{flex-wrap:wrap}.row.wrap button{flex:1}
+</style></head><body>
+<h1>Satisfying Streamer</h1>
+
+<h2>0. What do you want to stream?</h2>
+<select id="source">
+  <option value="html">Web pages and web games (HTML)</option>
+  <option value="game">A game or program on this PC (Godot, Unity, Unreal, any engine)</option>
+</select>
+<div id="gamebox" class="hide">
+  <label>Game program (.exe)</label>
+  <div class="row"><div style="flex:4"><input type="text" id="g-exe" readonly placeholder="Choose the game .exe (optional)"></div><div><button id="g-exe-b" style="width:100%">Choose</button></div></div>
+  <label>Start options (optional)</label>
+  <input type="text" id="g-args" placeholder="for example: --fullscreen">
+  <div class="chk"><input type="checkbox" id="g-launch" checked><span>Start the game when going live</span></div>
+  <div class="chk"><input type="checkbox" id="g-close" checked><span>Close the game when the stream ends</span></div>
+  <div class="chk"><input type="checkbox" id="g-restart" checked><span>Start the game again if it closes</span></div>
+  <div class="row"><div><label>Wait after starting the game (seconds)</label><input type="number" id="g-delay" value="10" min="0"></div></div>
+  <div class="row">
+    <div><label>What to capture</label><select id="g-target"><option value="screen">Whole screen</option><option value="window">One window (cropped from the screen)</option></select></div>
+    <div><label>Capture method</label><select id="g-method"><option value="ddagrab">Fast (GPU)</option><option value="gdigrab">Standard</option></select></div>
+  </div>
+  <div class="row">
+    <div><label>Sound</label><select id="g-audio"><option value="app">Only the game's sound (recommended)</option><option value="system">All PC sound</option></select></div>
+    <div><label>Screen (whole-screen capture)</label><select id="g-monitor"><option value="1">Screen 1 (main)</option><option value="2">Screen 2</option><option value="3">Screen 3</option></select></div>
+  </div>
+  <div id="g-winrow" class="hide">
+    <div class="row"><div><label>Window</label><select id="g-window"><option value="">(press Load windows)</option></select></div><div style="flex:0 0 130px"><button id="g-wload" style="width:100%">Load windows</button></div></div>
+  </div>
+  <div class="chk"><input type="checkbox" id="g-cursor"><span>Show the mouse cursor</span></div>
+  <div class="small">Run the game in windowed or borderless-fullscreen mode (not exclusive fullscreen). Keep the game visible and on top: the app records what is on screen. A black picture for 15 seconds switches the capture method automatically. "Only the game's sound" needs Windows 10 (2004 or newer) or Windows 11, and falls back to all PC sound if it can't start. Press Check setup for a preview and a black-picture test.</div>
+</div>
+
+<div id="pagesbox">
+<h2>1. Pages</h2>
+<select id="files" size="4" multiple></select>
+<div class="row" style="margin-top:6px">
+  <button id="add">Add HTML files</button><button id="remove">Remove selected</button><button id="clear">Clear</button>
+</div>
+<div class="small">Web game exports (Godot, Unity WebGL...) work too: add the exported index.html and set Click delay to about 10 seconds.</div>
+<div class="small">Drag and drop .html files here too. Empty list = the built-in page. Live uses all pages; videos and Shorts use the highlighted page (or the first).</div>
+<div id="switchRow" class="row hide">
+  <div><label>Switch to the next page every (minutes)</label><input type="number" id="switchMin" value="30" min="1"></div>
+</div>
+<div class="small hide" id="switchNote">The stream stays connected while pages change, so viewers see no break.</div>
+<div class="chk"><input type="checkbox" id="clickpage" checked><span>Click the page once after it loads (starts the sound on pages that wait for a click)</span></div>
+<div class="row"><div><label>Click delay (seconds after the page loads)</label><input type="number" id="clickdelay" value="0.5" min="0" step="0.5"></div></div>
+
+</div>
+
+<h2>2. YouTube account</h2>
+<details>
+  <summary>One-time setup (about 5 steps)</summary>
+  <ol>
+    <li>Open <b>console.cloud.google.com</b> and create a new project.</li>
+    <li>Go to <b>APIs &amp; Services → Library</b>, search <b>YouTube Data API v3</b> and press <b>Enable</b>.</li>
+    <li>Go to <b>OAuth consent screen</b> (Google Auth Platform): choose <b>External</b>, fill the app name and your email. Add your own Google account as a <b>Test user</b>. (Press <b>Publish app</b> if you do not want to log in again every 7 days.)</li>
+    <li>Go to <b>Credentials → Create credentials → OAuth client ID</b>, type <b>Desktop app</b>, then Create.</li>
+    <li>Copy the <b>Client ID</b> and <b>Client secret</b> into the boxes below and press <b>Log in to YouTube</b>.</li>
+  </ol>
+  <div class="small">Your channel must have live streaming enabled in YouTube Studio.</div>
+</details>
+<div class="row">
+  <div><label>Client ID</label><input type="text" id="cid"></div>
+  <div><label>Client secret</label><input type="password" id="csec"></div>
+</div>
+<div class="row" style="margin-top:8px">
+  <button id="ylogin" class="go">Log in to YouTube</button><button id="ylogout">Log out</button>
+  <div class="small" id="yst" style="flex:3">Not logged in.</div>
+</div>
+
+<h2>3. Go live</h2>
+<div class="row">
+  <div><label>How to connect</label><select id="smode"><option value="auto">Automatic (YouTube account)</option><option value="manual">Manual stream key</option></select></div>
+  <div><label>Live privacy</label><select id="privacy"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select></div>
+</div>
+<div class="row">
+  <div><label>Frames per second</label><select id="fps"><option value="30">30 fps</option><option value="60">60 fps (strong PC)</option></select></div>
+  <div><label>Encoder load</label><select id="preset"><option value="veryfast">Balanced</option><option value="ultrafast">Light (less CPU)</option></select></div>
+</div>
+<div class="row">
+  <div><label>Page rendering</label><select id="render"><option value="osr">Hidden window (safest)</option><option value="gpu">GPU window (try for 3D pages)</option></select></div>
+</div>
+<div class="small">Your internet upload speed must be higher than the bitrate (about 1.3 times). Slow upload? Try 720p and 2500 kbps.</div>
+<div id="keyRow"><label>YouTube stream key</label>
+<div class="row"><div style="flex:4"><input type="password" id="key" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx"></div>
+<div><button id="show" style="width:100%">Show</button></div></div></div>
+<div class="row">
+  <div><label>Run live for (hours)</label><input type="number" id="hours" value="8" min="0.1" step="0.5"></div>
+  <div><label>Quality</label><select id="res"><option value="720">720p</option><option value="1080">1080p</option></select></div>
+  <div><label>Bitrate (kbps)</label><input type="number" id="bitrate" value="4500"></div>
+</div>
+<label>Message to post in the live chat when the live starts</label>
+<textarea id="postmsg" rows="2"></textarea>
+<div class="small">YouTube does not let apps pin it. Pin it yourself in Studio with one tap.</div>
+<div class="chk"><input type="checkbox" id="pub" checked><span>Make the recording public when the live ends</span></div>
+<div class="chk"><input type="checkbox" id="auto"><span>Start the live automatically when this app opens</span></div>
+
+<div class="btns">
+  <button id="check" class="go">Check setup</button>
+  <button id="test">Test (30 sec video)</button>
+  <button id="live">Go Live</button>
+  <button id="stop" disabled>Stop</button>
+</div>
+<div id="status"><span id="st">Ready</span><span id="count"></span></div>
+<div id="prevbox"><img id="prev" alt=""><div><div id="now"></div><div id="viewers"></div></div></div>
+<label>Live chat</label>
+<textarea id="chat" readonly></textarea>
+<div class="row" style="margin-top:6px"><div style="flex:5"><input type="text" id="chatmsg" placeholder="Write a chat message..." maxlength="200"></div><div><button id="chatsend" style="width:100%">Send</button></div></div>
+
+<h2>4. Title, description and tags</h2>
+<div class="small">Made automatically. You can edit them. Each tab is used by its own action.</div>
+<div class="tabs"><button class="tab on" data-k="live">Live</button><button class="tab" data-k="video">Video</button><button class="tab" data-k="short">Short</button></div>
+<label>Title</label><textarea id="title" rows="2"></textarea>
+<button class="copy" data-t="title">Copy title</button>
+<label>Description</label><textarea id="desc" rows="7"></textarea>
+<button class="copy" data-t="desc">Copy description</button>
+<label>Tags</label><textarea id="tags" rows="3"></textarea>
+<button class="copy" data-t="tags">Copy tags</button>
+<div class="row" style="margin-top:10px">
+  <button id="regen">New version</button><button id="studio">Open YouTube Studio</button>
+</div>
+
+<h2>5. Make a video or a Short</h2>
+<div class="small">Records the whole page (scoreboard and all) in real time and saves an MP4 in Videos\Satisfying Streamer.</div>
+<div class="row">
+  <div><label>Video length (minutes)</label><input type="number" id="vmin" value="8" min="0.5" step="0.5"></div>
+  <div><label>Short length (seconds, max 180)</label><input type="number" id="ssec" value="30" min="5" max="180"></div>
+</div>
+<div class="chk"><input type="checkbox" id="upload" checked><span>Upload to YouTube when finished</span></div>
+<div class="row">
+  <div><label>Upload privacy</label><select id="uprivacy"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select></div>
+</div>
+<div class="small">New apps are forced to Private by YouTube until Google reviews them. The log tells you if that happened.</div>
+<div class="btns">
+  <button id="mkvideo" class="go">Make 1080p video</button>
+  <button id="mkshort" class="go">Make vertical Short</button>
+</div>
+
+<h2>6. Voice commentary</h2>
+<div class="chk"><input type="checkbox" id="cm-on"><span>Speak commentary during lives, videos and Shorts</span></div>
+<div class="small">The app reads text on the page (round, winner, scores) and says it aloud.</div>
+<label>Voice engine</label>
+<select id="cm-engine">
+  <option value="windows">Windows voice (free, offline, no setup)</option>
+  <option value="piper">Piper (free, offline, better quality)</option>
+  <option value="eleven">ElevenLabs (paid key, most natural)</option>
+</select>
+
+<div id="cm-windows">
+  <div class="row"><div><label>Windows voice</label><select id="cm-wvoice"><option value="">(default voice)</option></select></div><div style="flex:0 0 130px"><button id="cm-wload" style="width:100%">Load voices</button></div></div>
+</div>
+<div id="cm-piper" class="hide">
+  <label>piper.exe</label>
+  <div class="row"><div style="flex:4"><input type="text" id="cm-pexe" readonly placeholder="Choose piper.exe from the unzipped Piper folder"></div><div><button id="cm-pexe-b" style="width:100%">Choose</button></div></div>
+  <label>Voice file (.onnx)</label>
+  <div class="row"><div style="flex:4"><input type="text" id="cm-pmodel" readonly placeholder="Choose the voice .onnx file (its .json must be next to it)"></div><div><button id="cm-pmodel-b" style="width:100%">Choose</button></div></div>
+  <div class="small">Each Piper voice has its own licence. Read it if your channel earns money.</div>
+</div>
+<div id="cm-eleven" class="hide">
+  <label>ElevenLabs API key</label>
+  <div class="row"><div style="flex:4"><input type="password" id="cm-key" placeholder="paste your key"></div><div><button id="cm-show" style="width:100%">Show</button></div></div>
+  <div class="small">When you create the key, allow Text to Speech and Voices (read). Commercial use needs a paid ElevenLabs plan.</div>
+  <div class="row"><div><label>Voice</label><select id="cm-voice"><option value="">(press Load voices)</option></select></div><div style="flex:0 0 130px"><button id="cm-load" style="width:100%">Load voices</button></div></div>
+  <label>...or paste a Voice ID</label><input type="text" id="cm-voiceid">
+  <label>Model</label><select id="cm-model"><option value="eleven_flash_v2_5">Flash v2.5 (fast, affordable)</option><option value="eleven_multilingual_v2">Multilingual v2 (most natural)</option></select>
+</div>
+
+<div class="row">
+  <div><label>Speaking speed</label><select id="cm-speed"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select></div>
+  <div><label>Voice volume %</label><input type="number" id="cm-vol" value="100" min="10" max="200"></div>
+  <div><label>Page sound while talking %</label><input type="number" id="cm-duck" value="35" min="0" max="100"></div>
+</div>
+<div class="row">
+  <div><label>Min seconds between lines</label><input type="number" id="cm-gap" value="6" min="1"></div>
+  <div><label>Max lines per minute</label><input type="number" id="cm-pm" value="4" min="1"></div>
+  <div><label>Stop after (characters, ElevenLabs only)</label><input type="number" id="cm-max" value="60000" min="100"></div>
+</div>
+<label>What to say (rules)</label>
+<div class="row wrap"><button id="cm-p-marble">Preset: marble tournament</button><button id="cm-p-harm">Preset: harmonic simulations</button></div>
+<div class="row wrap" style="margin-top:6px"><button id="cm-p-game">Preset: timed lines (for games)</button></div>
+<div class="row wrap" style="margin-top:6px"><button id="cm-add">+ Add rule</button><button id="cm-clear">Clear rules</button></div>
+<div id="rules"></div>
+<div class="small">For games there is no page to read, so use timed lines: leave the selector empty, choose "every N seconds", and put several wordings in "Say" separated by | (one is picked at random). Each rule reads one on-screen element (its CSS selector, like #hud-round) and says your sentence; use {text} for what it shows. "When it changes" speaks when the text changes. "Every N seconds" repeats it on a timer. Lines that repeat are kept in memory, so they cost nothing the second time.</div>
+<div class="row" style="margin-top:10px"><button id="cm-test" class="go">Test voice (plays here)</button><div class="small" id="cm-st" style="flex:3"></div></div>
+
+<h2>Log</h2>
+<div class="row" style="margin-bottom:6px"><button id="copylog">Copy log</button><button id="showlog">Open log folder</button></div>
+<textarea id="log" readonly></textarea>
+
+<script>
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+let files = [];
+let endsAt = null;
+let tab = 'live';
+const meta = { live: {}, video: {}, short: {} };
+const edited = { live: false, video: false, short: false };
+
+/* ---------- file list ---------- */
+function renderFiles() {
+  const s = $('files');
+  s.innerHTML = '';
+  files.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; s.appendChild(o); });
+  const many = files.length > 1;
+  $('switchRow').classList.toggle('hide', !many);
+  $('switchNote').classList.toggle('hide', !many);
+  regenAll();
+}
+function addFiles(list) {
+  (list || []).forEach(f => { if (/\.html?$/i.test(f) && !files.includes(f)) files.push(f); });
+  renderFiles();
+  autoPreset();
+}
+$('add').onclick = async () => addFiles(await api.pickFiles());
+$('remove').onclick = () => { const sel = [...$('files').selectedOptions].map(o => o.value); files = files.filter(f => !sel.includes(f)); renderFiles(); };
+$('clear').onclick = () => { files = []; renderFiles(); };
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); addFiles([...e.dataTransfer.files].map(f => api.pathForFile(f))); });
+
+/* ---------- title / description / tags ---------- */
+function pretty(p) {
+  const base = p.split(/[\\/]/).pop().replace(/\.html?$/i, '').replace(/[_-]+/g, ' ').trim();
+  return base.replace(/\b\w/g, c => c.toUpperCase());
+}
+function durText(h) {
+  if (!(h > 0)) h = 1;
+  if (h >= 1) { const n = Math.round(h * 10) / 10; return n + (n === 1 ? ' Hour' : ' Hours'); }
+  return Math.max(1, Math.round(h * 60)) + ' Minutes';
+}
+function nameOf() {
+  return files.length === 1 ? pretty(files[0]) : files.length > 1 ? 'Satisfying Simulations' : 'Harmonic 50 Simulations';
+}
+function buildTags(extra, name) {
+  const base = [...extra, 'satisfying', 'oddly satisfying', 'relaxing', 'relaxing visuals', 'satisfying simulation',
+    'calm', 'ambient', 'sleep', 'study', 'focus', 'no talking', 'asmr', 'soft sounds', name.toLowerCase()];
+  const out = []; let len = 0;
+  for (const t of base) { if (len + t.length + 2 > 480) break; out.push(t); len += t.length + 2; }
+  return out.join(', ');
+}
+function make(kind) {
+  const name = nameOf();
+  let title, desc, extra;
+  if (kind === 'live') {
+    const dur = durText(+$('hours').value);
+    title = pick([
+      name + ' 🔴 ' + dur + ' Live | Relaxing Satisfying Sounds',
+      'Oddly Satisfying ' + name + ' - ' + dur + ' Live Stream (No Talking)',
+      dur + ' of ' + name + ' 🔴 Calm Visuals for Sleep, Study & Focus',
+      'Relaxing ' + name + ' | ' + dur + ' Non-Stop Live'
+    ]);
+    desc = pick([
+      name + ' - a ' + dur.toLowerCase() + ' live stream of calming, satisfying visuals and soft sounds.',
+      'Sit back and unwind with ' + dur.toLowerCase() + ' of ' + name + '. Smooth motion, gentle sounds, no talking.'
+    ]) + '\n\nPerfect for relaxing, sleep, study, focus, background ambience or just unwinding after a long day.\n\n🔴 Live now - like, comment and subscribe if you enjoy it!\n\n#satisfying #relaxing #simulation #asmr #sleep #livestream';
+    extra = ['live stream', 'non stop', 'loop', 'background', dur.toLowerCase() + ' live'];
+  } else if (kind === 'video') {
+    const dur = durText((+$('vmin').value || 8) / 60);
+    title = pick([
+      name + ' | ' + dur + ' of Relaxing Satisfying Visuals',
+      'Oddly Satisfying ' + name + ' - ' + dur + ' (No Talking)',
+      dur + ' of ' + name + ' for Sleep, Study & Focus'
+    ]);
+    desc = name + ' - ' + dur.toLowerCase() + ' of calming, satisfying visuals and soft sounds.\n\nPerfect for relaxing, sleep, study, focus or background ambience.\n\nLike and subscribe if you enjoy it!\n\n#satisfying #relaxing #simulation #asmr #sleep';
+    extra = ['video', dur.toLowerCase()];
+  } else {
+    title = pick([
+      name + ' 😌 #Shorts',
+      'Oddly Satisfying ' + name + ' #Shorts',
+      'So Satisfying To Watch #Shorts'
+    ]);
+    desc = name + ' - a short, satisfying and relaxing loop.\n\nSubscribe for more satisfying simulations!\n\n#Shorts #satisfying #relaxing #simulation #asmr';
+    extra = ['shorts', 'short', 'satisfying shorts'];
+  }
+  return { title: title.slice(0, 100), desc, tags: buildTags(extra, name) };
+}
+function show(k) {
+  tab = k;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  $('title').value = meta[k].title || '';
+  $('desc').value = meta[k].desc || '';
+  $('tags').value = meta[k].tags || '';
+}
+function regen(kind, force) {
+  if (!force && edited[kind]) return;
+  meta[kind] = make(kind);
+  edited[kind] = false;
+  if (kind === tab) show(kind);
+}
+function regenAll() { ['live', 'video', 'short'].forEach(k => regen(k, false)); }
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => show(b.dataset.k));
+['title', 'desc', 'tags'].forEach(id => $(id).oninput = () => {
+  meta[tab] = { title: $('title').value, desc: $('desc').value, tags: $('tags').value };
+  edited[tab] = true;
+});
+$('regen').onclick = () => regen(tab, true);
+$('hours').oninput = () => regen('live', false);
+$('vmin').oninput = () => regen('video', false);
+$('ssec').oninput = () => regen('short', false);
+document.querySelectorAll('.copy').forEach(b => b.onclick = () => {
+  const el = $(b.dataset.t); el.select(); document.execCommand('copy'); el.blur();
+  const old = b.textContent; b.textContent = 'Copied!'; setTimeout(() => b.textContent = old, 1200);
+});
+$('studio').onclick = () => api.openStudio();
+
+/* ---------- game / screen source ---------- */
+function syncTarget() { $('g-winrow').classList.toggle('hide', $('g-target').value !== 'window'); }
+function syncSource() {
+  const g = $('source').value === 'game';
+  $('gamebox').classList.toggle('hide', !g);
+  $('pagesbox').classList.toggle('hide', g);
+  syncTarget();
+}
+$('source').onchange = syncSource;
+$('g-target').onchange = syncTarget;
+$('g-exe-b').onclick = async () => { const f = await api.pickFile('Game program', ['exe']); if (f) $('g-exe').value = f; };
+$('g-wload').onclick = async () => {
+  const r = await api.listWindows();
+  const s = $('g-window'); s.innerHTML = '';
+  if (!r.ok) { const o = document.createElement('option'); o.value = ''; o.textContent = 'Could not list windows: ' + r.error; s.appendChild(o); return; }
+  const first = document.createElement('option'); first.value = ''; first.textContent = '(choose the game window)'; s.appendChild(first);
+  r.windows.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; s.appendChild(o); });
+};
+
+/* ---------- voice commentary ---------- */
+const PRESETS = {
+  marble: [
+    { selector: '#hud-tourn', say: '{text} is starting!', when: 'change' },
+    { selector: '#hud-round', say: '{text}. Here we go!', when: 'change' },
+    { selector: '#res-title', say: '{text}', when: 'change' },
+    { selector: '#res-sub', say: '{text}', when: 'change' },
+    { selector: '#lb-list .lb-row .lb-code', say: 'Right now, {text} is in front.', when: 'every', sec: 45 },
+    { selector: '#hud-count', say: '{text}.', when: 'every', sec: 90 }
+  ],
+  harmonic: [{ selector: '#sim-title', say: 'Now showing: {text}.', when: 'change' }],
+  game: [
+    { selector: '', say: 'Welcome to the stream! Sit back and enjoy.|Thanks for watching, stay as long as you like.|Hello everyone, glad you are here.', when: 'every', sec: 240 },
+    { selector: '', say: 'If you are enjoying this, a like and a subscribe really help.|Leave a comment and tell us what you think.', when: 'every', sec: 420 }
+  ]
+};
+let rules = [];
+const clone = o => JSON.parse(JSON.stringify(o));
+function mkEl(tag) { return document.createElement(tag); }
+function renderRules() {
+  const box = $('rules'); box.innerHTML = '';
+  rules.forEach((r, i) => {
+    const row = mkEl('div'); row.className = 'rule';
+    const sel = mkEl('input'); sel.type = 'text'; sel.placeholder = 'Selector, e.g. #hud-round (empty = timed line)'; sel.value = r.selector || ''; sel.oninput = () => { r.selector = sel.value; };
+    const say = mkEl('input'); say.type = 'text'; say.placeholder = 'Say, use {text}'; say.value = r.say || ''; say.oninput = () => { r.say = say.value; };
+    const when = mkEl('select');
+    [['change', 'when it changes'], ['every', 'every N seconds']].forEach(([v, t]) => { const o = mkEl('option'); o.value = v; o.textContent = t; when.appendChild(o); });
+    when.value = r.when || 'change';
+    const sec = mkEl('input'); sec.type = 'number'; sec.min = '5'; sec.title = 'seconds'; sec.value = r.sec || 60; sec.oninput = () => { r.sec = +sec.value; };
+    const sync = () => { sec.style.visibility = when.value === 'every' ? 'visible' : 'hidden'; };
+    when.onchange = () => { r.when = when.value; sync(); }; sync();
+    const del = mkEl('button'); del.textContent = 'Remove this rule'; del.onclick = () => { rules.splice(i, 1); renderRules(); };
+    row.append(sel, say, when, sec, del); box.appendChild(row);
+  });
+}
+function autoPreset() {
+  if (rules.length) return;
+  if (files.some(f => /marble/i.test(f))) { rules = clone(PRESETS.marble); renderRules(); }
+  else if (files.some(f => /harmonic/i.test(f))) { rules = clone(PRESETS.harmonic); renderRules(); }
+}
+$('cm-p-marble').onclick = () => { rules = clone(PRESETS.marble); renderRules(); };
+$('cm-p-harm').onclick = () => { rules = clone(PRESETS.harmonic); renderRules(); };
+$('cm-p-game').onclick = () => { rules = clone(PRESETS.game); renderRules(); };
+$('cm-add').onclick = () => { rules.push({ selector: '', say: '{text}', when: 'change', sec: 60 }); renderRules(); };
+$('cm-clear').onclick = () => { rules = []; renderRules(); };
+function syncEngine() {
+  const e = $('cm-engine').value;
+  $('cm-windows').classList.toggle('hide', e !== 'windows');
+  $('cm-piper').classList.toggle('hide', e !== 'piper');
+  $('cm-eleven').classList.toggle('hide', e !== 'eleven');
+}
+$('cm-engine').onchange = syncEngine;
+$('cm-wload').onclick = async () => {
+  $('cm-st').textContent = 'Looking for Windows voices...';
+  const r = await api.windowsVoices();
+  if (!r.ok) { $('cm-st').textContent = 'Could not list Windows voices: ' + r.error; return; }
+  const s = $('cm-wvoice'); s.innerHTML = '';
+  const d = mkEl('option'); d.value = ''; d.textContent = '(default voice)'; s.appendChild(d);
+  r.voices.forEach(n => { const o = mkEl('option'); o.value = n; o.textContent = n; s.appendChild(o); });
+  $('cm-st').textContent = r.voices.length + ' Windows voices found. Pick one.';
+};
+$('cm-pexe-b').onclick = async () => { const f = await api.pickFile('Piper program', ['exe']); if (f) $('cm-pexe').value = f; };
+$('cm-pmodel-b').onclick = async () => { const f = await api.pickFile('Piper voice', ['onnx']); if (f) $('cm-pmodel').value = f; };
+$('cm-show').onclick = () => { const k = $('cm-key'); k.type = k.type === 'password' ? 'text' : 'password'; };
+$('cm-voice').onchange = () => { $('cm-voiceid').value = ''; };
+const cmCfg = () => ({
+  enabled: $('cm-on').checked, engine: $('cm-engine').value, windowsVoice: $('cm-wvoice').value, speed: $('cm-speed').value,
+  piperExe: $('cm-pexe').value, piperModel: $('cm-pmodel').value, apiKey: $('cm-key').value.trim(),
+  voiceId: $('cm-voiceid').value.trim() || $('cm-voice').value,
+  model: $('cm-model').value, volume: +$('cm-vol').value || 100, duck: +$('cm-duck').value,
+  minGap: +$('cm-gap').value || 6, maxPerMin: +$('cm-pm').value || 4, maxChars: +$('cm-max').value || 60000, rules
+});
+$('cm-load').onclick = async () => {
+  $('cm-st').textContent = 'Loading voices...';
+  const r = await api.elevenVoices($('cm-key').value);
+  if (!r.ok) { $('cm-st').textContent = 'Could not load voices: ' + r.error + ' (you can still paste a Voice ID).'; return; }
+  const s = $('cm-voice'); s.innerHTML = '';
+  r.voices.forEach(v => { const o = mkEl('option'); o.value = v.id; o.textContent = v.name; s.appendChild(o); });
+  $('cm-st').textContent = r.voices.length + ' voices loaded. Pick one.';
+};
+$('cm-test').onclick = async () => {
+  $('cm-st').textContent = 'Making a test voice...';
+  const r = await api.voiceTest(cmCfg());
+  if (!r.ok) { $('cm-st').textContent = 'Failed: ' + r.error; return; }
+  $('cm-st').textContent = 'Voice works (' + r.seconds + ' s). Playing...';
+  new Audio('data:audio/wav;base64,' + r.wav).play().catch(() => {});
+};
+
+/* ---------- YouTube login ---------- */
+function setLoggedIn(r) {
+  $('yst').textContent = r.loggedIn || r.ok ? 'Logged in: ' + r.name : (r.error ? 'Not logged in. ' + r.error : 'Not logged in.');
+}
+$('ylogin').onclick = async () => {
+  $('yst').textContent = 'A browser tab opened. Finish the login there...';
+  const r = await api.ytLogin($('cid').value, $('csec').value);
+  if (r.ok) { setLoggedIn(r); $('smode').value = 'auto'; updateMode(); }
+  else $('yst').textContent = 'Login failed: ' + r.error;
+};
+$('ylogout').onclick = async () => { await api.ytLogout(); $('yst').textContent = 'Not logged in.'; };
+function updateMode() { $('keyRow').classList.toggle('hide', $('smode').value === 'auto'); }
+$('smode').onchange = updateMode;
+
+/* ---------- settings / controls ---------- */
+const cfg = () => ({
+  key: $('key').value, res: $('res').value, fps: 30, bitrate: +$('bitrate').value || 4500,
+  autostart: $('auto').checked, files, hours: +$('hours').value, switchMin: +$('switchMin').value || 30,
+  source: $('source').value,
+  game: { exe: $('g-exe').value, args: $('g-args').value, launch: $('g-launch').checked, close: $('g-close').checked, restart: $('g-restart').checked,
+    delay: +$('g-delay').value || 0, target: $('g-target').value, windowTitle: $('g-window').value, method: $('g-method').value, cursor: $('g-cursor').checked,
+    audio: $('g-audio').value, monitor: +$('g-monitor').value || 1 },
+  mode: $('smode').value, fps: +$('fps').value || 30, preset: $('preset').value, render: $('render').value, clickPage: $('clickpage').checked, clickDelay: +$('clickdelay').value || 0, privacy: $('privacy').value, makePublic: $('pub').checked, postMsg: $('postmsg').value,
+  videoMinutes: +$('vmin').value, shortSeconds: +$('ssec').value,
+  upload: $('upload').checked, uploadPrivacy: $('uprivacy').value,
+  clientId: $('cid').value, clientSecret: $('csec').value,
+  commentary: cmCfg(),
+  meta, selectedFile: ([...$('files').selectedOptions][0] || {}).value || ''
+});
+api.getSettings().then(s => {
+  $('key').value = s.key; $('res').value = s.res; $('bitrate').value = s.bitrate;
+  $('auto').checked = s.autostart; $('hours').value = s.hours; $('switchMin').value = s.switchMin;
+  $('smode').value = s.mode; $('fps').value = String(s.fps); $('preset').value = s.preset || 'veryfast'; $('render').value = s.render || 'osr'; $('clickpage').checked = s.clickPage; $('clickdelay').value = s.clickDelay; $('privacy').value = s.privacy; $('pub').checked = s.makePublic;
+  $('postmsg').value = s.postMsg; $('vmin').value = s.videoMinutes; $('ssec').value = s.shortSeconds;
+  $('upload').checked = s.upload; $('uprivacy').value = s.uploadPrivacy;
+  $('cid').value = s.clientId; $('csec').value = s.clientSecret;
+  updateMode();
+  files = s.files || []; renderFiles();
+  const gm = s.game || {};
+  $('source').value = s.source || 'html';
+  $('g-exe').value = gm.exe || ''; $('g-args').value = gm.args || ''; $('g-launch').checked = gm.launch !== false;
+  $('g-close').checked = gm.close !== false; $('g-restart').checked = gm.restart !== false; $('g-delay').value = gm.delay != null ? gm.delay : 10;
+  $('g-target').value = gm.target || 'screen'; $('g-method').value = gm.method || 'ddagrab'; $('g-cursor').checked = !!gm.cursor;
+  $('g-audio').value = gm.audio || 'app'; $('g-monitor').value = String(gm.monitor || 1);
+  if (gm.windowTitle) { const o = document.createElement('option'); o.value = gm.windowTitle; o.textContent = gm.windowTitle; $('g-window').appendChild(o); $('g-window').value = gm.windowTitle; }
+  syncSource();
+  const c = s.commentary || {};
+  $('cm-engine').value = c.engine || 'windows'; syncEngine();
+  $('cm-speed').value = c.speed || 'normal'; $('cm-pexe').value = c.piperExe || ''; $('cm-pmodel').value = c.piperModel || '';
+  if (c.windowsVoice) { const o = mkEl('option'); o.value = c.windowsVoice; o.textContent = c.windowsVoice; $('cm-wvoice').appendChild(o); $('cm-wvoice').value = c.windowsVoice; }
+  $('cm-on').checked = !!c.enabled; $('cm-key').value = c.apiKey || ''; $('cm-voiceid').value = c.voiceId || '';
+  $('cm-model').value = c.model || 'eleven_flash_v2_5'; $('cm-vol').value = c.volume != null ? c.volume : 100; $('cm-duck').value = c.duck != null ? c.duck : 35;
+  $('cm-gap').value = c.minGap || 6; $('cm-pm').value = c.maxPerMin || 4; $('cm-max').value = c.maxChars || 60000;
+  rules = c.rules || []; renderRules(); autoPreset();
+  api.ytStatus(s.clientId, s.clientSecret).then(setLoggedIn);
+});
+$('res').onchange = () => { $('bitrate').value = $('res').value === '1080' ? 6800 : 4500; };
+$('show').onclick = () => { const k = $('key'); k.type = k.type === 'password' ? 'text' : 'password'; };
+$('live').onclick = () => { show('live'); api.start(cfg(), 'live'); };
+$('test').onclick = () => api.start(cfg(), 'test');
+$('check').onclick = () => api.start(cfg(), 'check');
+$('copylog').onclick = () => { const l = $('log'); l.select(); document.execCommand('copy'); l.blur(); const o = $('copylog').textContent; $('copylog').textContent = 'Copied!'; setTimeout(() => $('copylog').textContent = o, 1200); };
+$('showlog').onclick = () => api.showLog();
+$('mkvideo').onclick = () => { show('video'); api.start(cfg(), 'video'); };
+$('mkshort').onclick = () => { show('short'); api.start(cfg(), 'short'); };
+$('stop').onclick = () => api.stop();
+$('chatsend').onclick = async () => {
+  const t = $('chatmsg').value.trim(); if (!t) return;
+  const r = await api.chatSend(t);
+  if (r.ok) { $('chatmsg').value = ''; addChat('Me', t); } else addChat('!', r.error);
+};
+$('chatmsg').addEventListener('keydown', e => { if (e.key === 'Enter') $('chatsend').click(); });
+
+/* ---------- events from the app ---------- */
+function addChat(a, t) { const c = $('chat'); c.value += a + ': ' + t + '\n'; c.scrollTop = c.scrollHeight; }
+api.onLog(m => { const l = $('log'); l.value += m + '\n'; l.scrollTop = l.scrollHeight; });
+const labels = { idle: 'Ready', starting: 'Starting...', live: '🔴 LIVE', testing: '⏺ Recording test...', recording: '⏺ Recording...', checking: '🔍 Checking...', uploading: '⬆ Uploading...' };
+api.onStatus(s => {
+  $('st').textContent = labels[s] || s;
+  const busy = s !== 'idle';
+  ['live', 'check', 'test', 'mkvideo', 'mkshort'].forEach(id => $(id).disabled = busy);
+  $('stop').disabled = !busy || s === 'uploading';
+  if (!busy) { $('now').textContent = ''; $('viewers').textContent = ''; }
+});
+api.onTimer(t => { endsAt = t; if (!t) $('count').textContent = ''; });
+api.onPreview(d => { $('prev').src = d || ''; });
+api.onNowPlaying(n => { $('now').textContent = 'Now playing: ' + n; });
+api.onViewers(v => { $('viewers').textContent = '👁 ' + (v.viewers != null ? v.viewers : '-') + ' watching   👍 ' + (v.likes != null ? v.likes : '-'); });
+api.onChat(m => addChat(m.author, m.text));
+api.onUploadProgress(p => { $('count').textContent = p == null ? '' : 'Uploading ' + p + '%'; });
+setInterval(() => {
+  if (!endsAt) return;
+  const s = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  $('count').textContent = 'Ends in ' + h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+}, 1000);
+regenAll();
+show('live');
+</script></body></html>
